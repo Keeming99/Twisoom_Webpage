@@ -48,7 +48,7 @@ export default async function HomePage() {
         <div className="mx-auto w-full max-w-md">
           <div className="overflow-hidden rounded-t-full bg-blush">
             {/* To use your own photo: upload it to the "public" folder, then change /hero.svg below to /your-file-name.jpg */}
-            <img src="/hero.svg" alt="Twisoom by Jessica bouquet" className="aspect-[4/5] w-full object-cover" />
+            <img src="/shop.jpg" alt="Twisoom by Jessica bouquet" className="aspect-[4/5] w-full object-cover" />
           </div>
         </div>
       </section>
