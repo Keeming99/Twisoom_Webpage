@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: { erro
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-3xl bg-paper p-8 shadow-sm">
-        <img src="/logo.svg" alt="" width={48} height={48} />
+        <img src="/logo.jpg" alt="" width={48} height={48} />
         <h1 className="mt-4 text-3xl">Shop admin</h1>
         <p className="mb-6 mt-1 text-sm text-muted">Log in to manage your bouquets.</p>
         <LoginForm unauthorised={searchParams.error === 'unauthorized'} />
