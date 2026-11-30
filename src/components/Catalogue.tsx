@@ -6,8 +6,10 @@ import ProductGrid from './ProductGrid';
 
 type Sort = 'newest' | 'price-asc' | 'price-desc';
 
-export default function Catalogue({ bouquets, categories }: { bouquets: Bouquet[]; categories: Category[] }) {
-  const [category, setCategory] = useState('All Bouquets');
+export default function Catalogue({ bouquets, categories, initialCategory }: { bouquets: Bouquet[]; categories: Category[]; initialCategory?: string }) {
+  const [category, setCategory] = useState(
+    initialCategory && categories.some((c) => c.name === initialCategory) ? initialCategory : 'All Bouquets'
+  );
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('newest');
   const [showSoldOut, setShowSoldOut] = useState(false);
