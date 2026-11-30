@@ -8,7 +8,7 @@ const sans = Figtree({ subsets: ['latin'], variable: '--font-sans', display: 'sw
 export const metadata: Metadata = {
   title: { default: 'Twisoom | Boutique Florist', template: '%s | Twisoom' },
   description: 'Handcrafted boutique bouquets. Browse, add to cart and order through WhatsApp.',
-  icons: { icon: '/logo.svg' },
+  icons: { icon: '/logo.jpg' },
 };
 export const viewport: Viewport = { themeColor: '#f7f1ea' };
 
