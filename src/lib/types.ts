@@ -4,7 +4,7 @@ export interface Bouquet {
   id: string;
   name: string;
   price: number;
-  category: string;
+  categories: string[];
   description: string;
   image_url: string | null;
   image_path: string | null;

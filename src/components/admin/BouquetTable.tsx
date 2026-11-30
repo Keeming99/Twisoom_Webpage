@@ -57,7 +57,7 @@ export default function BouquetTable({ bouquets }: { bouquets: Bouquet[] }) {
                 <img src={b.image_url || PLACEHOLDER_IMAGE} alt="" className="h-20 w-16 rounded-lg object-cover" />
                 <div>
                   <p className="font-medium">{b.name}{b.featured && <span className="ml-2 rounded-full bg-blush px-2 py-0.5 text-xs">Featured</span>}</p>
-                  <p className="text-sm text-muted">{b.category}</p>
+                  <p className="text-sm text-muted">{b.categories.join(' · ')}</p>
                   <p className="text-sm">{formatPrice(b.price)}</p>
                 </div>
               </div>

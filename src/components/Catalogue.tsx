@@ -18,7 +18,7 @@ export default function Catalogue({ bouquets, categories, initialCategory }: { b
     const q = query.trim().toLowerCase();
     const out = bouquets.filter((b) =>
       (showSoldOut || b.availability === 'available') &&
-      (category === 'All Bouquets' || b.category === category) &&
+      (category === 'All Bouquets' || b.categories.includes(category)) &&
       (!q || b.name.toLowerCase().includes(q))
     );
     if (sort === 'price-asc') out.sort((a, b) => a.price - b.price);

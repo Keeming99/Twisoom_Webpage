@@ -11,7 +11,7 @@ export interface BouquetInput {
   id?: string;
   name: string;
   price: number;
-  category: string;
+  categories: string[];
   description: string;
   availability: string;
   featured: boolean;
@@ -38,7 +38,10 @@ export async function saveBouquet(input: BouquetInput): Promise<ActionResult> {
   const description = (input.description || '').trim();
   if (!name || name.length > 120) return { ok: false, error: 'Please enter a bouquet name (max 120 characters).' };
   if (!Number.isFinite(price) || price < 0 || price > 100000) return { ok: false, error: 'Please enter a valid price.' };
-  if (!input.category) return { ok: false, error: 'Please choose a category.' };
+  const cats = Array.isArray(input.categories) ? Array.from(new Set(input.categories.map(String))) : [];
+  if (cats.length < 1 || cats.length > 10) return { ok: false, error: 'Please choose 1 to 10 categories.' };
+  const { data: known } = await supabase.from('categories').select('name').in('name', cats);
+  if ((known?.length ?? 0) !== cats.length) return { ok: false, error: 'One of the categories no longer exists. Please refresh and try again.' };
   if (description.length > 2000) return { ok: false, error: 'Description is too long (max 2000 characters).' };
   if (!['available', 'sold_out'].includes(input.availability)) return { ok: false, error: 'Invalid availability.' };
   if (!input.image_url || !input.image_path) return { ok: false, error: 'Please add a photograph.' };
@@ -51,7 +54,7 @@ export async function saveBouquet(input: BouquetInput): Promise<ActionResult> {
 
   const row = {
     name, price, description,
-    category: input.category,
+    categories: cats,
     availability: input.availability,
     featured: Boolean(input.featured),
     image_url: input.image_url,
@@ -111,10 +114,13 @@ export async function addCategory(rawName: string): Promise<ActionResult> {
 export async function deleteCategory(id: string): Promise<ActionResult> {
   const admin = await getAdmin();
   if (!admin) return NOT_ALLOWED;
-  const { error } = await admin.supabase.from('categories').delete().eq('id', id);
-  if (error) {
-    return { ok: false, error: error.code === '23503' ? 'Some bouquets still use this category. Move or delete them first.' : error.message };
+  const { data: cat } = await admin.supabase.from('categories').select('name').eq('id', id).maybeSingle();
+  if (cat) {
+    const { count } = await admin.supabase.from('bouquets').select('id', { count: 'exact', head: true }).contains('categories', [cat.name]);
+    if (count) return { ok: false, error: 'Some bouquets still use this category. Move or delete them first.' };
   }
+  const { error } = await admin.supabase.from('categories').delete().eq('id', id);
+  if (error) return { ok: false, error: error.message };
   refreshShop();
   revalidatePath('/admin/categories');
   return { ok: true };

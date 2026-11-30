@@ -36,7 +36,7 @@ export default function ProductModal({ bouquet, onClose }: { bouquet: Bouquet; o
           <img src={bouquet.image_url || PLACEHOLDER_IMAGE} alt={bouquet.name} className="h-full w-full object-cover" />
         </div>
         <div className="flex flex-col p-6 sm:p-8">
-          <p className="text-sm text-muted">{bouquet.category}</p>
+          <p className="text-sm text-muted">{bouquet.categories.join(' · ')}</p>
           <h2 className="mt-1 text-3xl">{bouquet.name}</h2>
           <p className="mt-3 font-serif text-3xl text-berry">{formatPrice(bouquet.price)}</p>
           <p className={`mt-2 text-sm font-medium ${soldOut ? 'text-red-700' : 'text-sage-deep'}`}>{soldOut ? 'Sold out' : 'Available'}</p>

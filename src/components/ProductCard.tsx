@@ -17,7 +17,7 @@ export default function ProductCard({ bouquet, onView }: { bouquet: Bouquet; onV
         </span>
       </button>
       <div className="flex flex-1 flex-col p-4">
-        <p className="text-xs text-muted">{bouquet.category}</p>
+        <p className="text-xs text-muted">{bouquet.categories.join(' · ')}</p>
         <h3 className="mt-1 text-xl leading-snug">{bouquet.name}</h3>
         <p className="mt-2 line-clamp-2 text-sm text-muted">{bouquet.description}</p>
         <p className="mt-3 font-serif text-xl text-berry">{formatPrice(bouquet.price)}</p>

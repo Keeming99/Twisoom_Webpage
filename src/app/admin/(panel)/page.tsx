@@ -34,7 +34,7 @@ export default async function AdminOverview() {
               <li key={b.id}>
                 <Link href={`/admin/bouquets/${b.id}`} className="flex items-center gap-4 p-4 hover:bg-blush/40">
                   <img src={b.image_url || PLACEHOLDER_IMAGE} alt="" className="h-16 w-14 rounded-lg object-cover" />
-                  <div className="flex-1"><p className="font-medium">{b.name}</p><p className="text-sm text-muted">{b.category} - {formatPrice(b.price)}</p></div>
+                  <div className="flex-1"><p className="font-medium">{b.name}</p><p className="text-sm text-muted">{b.categories.join(' · ')} - {formatPrice(b.price)}</p></div>
                   <span className={`text-sm ${b.availability === 'available' ? 'text-sage-deep' : 'text-red-700'}`}>{b.availability === 'available' ? 'Available' : 'Sold out'}</span>
                 </Link>
               </li>

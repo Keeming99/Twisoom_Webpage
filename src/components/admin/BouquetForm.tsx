@@ -14,7 +14,7 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(bouquet?.name ?? '');
   const [price, setPrice] = useState(bouquet ? String(bouquet.price) : '');
-  const [category, setCategory] = useState(bouquet?.category ?? categories[0] ?? '');
+  const [selected, setSelected] = useState<string[]>(bouquet?.categories ?? []);
   const [description, setDescription] = useState(bouquet?.description ?? '');
   const [availability, setAvailability] = useState<string>(bouquet?.availability ?? 'available');
   const [featured, setFeatured] = useState(bouquet?.featured ?? false);
@@ -33,7 +33,7 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
     setMsg(null);
     if (!name.trim()) return setMsg({ type: 'error', text: 'Please enter a bouquet name.' });
     if (price === '' || Number(price) < 0 || !Number.isFinite(Number(price))) return setMsg({ type: 'error', text: 'Please enter a valid price.' });
-    if (!category) return setMsg({ type: 'error', text: 'Please choose a category (add one under Categories first).' });
+    if (selected.length === 0) return setMsg({ type: 'error', text: 'Please choose at least one category (add some under Categories first).' });
     if (!file && !bouquet?.image_url) return setMsg({ type: 'error', text: 'Please add a photograph.' });
 
     setBusy(true);
@@ -53,7 +53,7 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
         image_url = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl;
       }
 
-      const res = await saveBouquet({ id: bouquet?.id, name, price: Number(price), category, description, availability, featured, image_url, image_path });
+      const res = await saveBouquet({ id: bouquet?.id, name, price: Number(price), categories: selected, description, availability, featured, image_url, image_path });
       if (!res.ok) throw new Error(res.error || 'Could not save.');
 
       setMsg({ type: 'success', text: 'Saved! The shop has been updated.' });
@@ -62,7 +62,7 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
         if (fileRef.current) fileRef.current.value = '';
         router.refresh();
       } else {
-        setName(''); setPrice(''); setDescription(''); setFeatured(false); setAvailability('available');
+        setName(''); setPrice(''); setSelected([]); setDescription(''); setFeatured(false); setAvailability('available');
         setFile(null); setPreview(null);
         if (fileRef.current) fileRef.current.value = '';
       }
@@ -83,13 +83,16 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
         <p className="mt-1 text-xs text-muted">{bouquet ? 'Choose a new photo only if you want to replace the current one.' : 'JPG, PNG or WebP. Large photos are resized automatically.'}</p>
       </div>
       <div><label className="label" htmlFor="b-name">Bouquet name</label><input id="b-name" className="input" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div><label className="label" htmlFor="b-price">Price (RM)</label><input id="b-price" type="number" inputMode="decimal" min="0" step="0.01" className="input" value={price} onChange={(e) => setPrice(e.target.value)} /></div>
-        <div>
-          <label className="label" htmlFor="b-cat">Category</label>
-          <select id="b-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {categories.map((c) => <option key={c}>{c}</option>)}
-          </select>
+      <div><label className="label" htmlFor="b-price">Price (RM)</label><input id="b-price" type="number" inputMode="decimal" min="0" step="0.01" className="input sm:max-w-xs" value={price} onChange={(e) => setPrice(e.target.value)} /></div>
+      <div>
+        <span className="label">Categories (choose one or more)</span>
+        <div className="flex flex-wrap gap-2">
+          {categories.map((c) => {
+            const on = selected.includes(c);
+            return (
+              <button type="button" key={c} aria-pressed={on} className={`chip ${on ? 'chip-active' : ''}`} onClick={() => setSelected((s) => (on ? s.filter((x) => x !== c) : [...s, c]))}>{c}</button>
+            );
+          })}
         </div>
       </div>
       <div><label className="label" htmlFor="b-desc">Description</label><textarea id="b-desc" rows={5} maxLength={2000} className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What flowers are inside, size, colours, anything customers should know" /></div>
