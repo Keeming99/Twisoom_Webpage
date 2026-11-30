@@ -1,3 +1,4 @@
+import CategoryTiles from '@/components/CategoryTiles';
 import Link from 'next/link';
 import { getBouquets } from '@/lib/data';
 import { generalChatUrl } from '@/lib/whatsapp';
@@ -52,7 +53,9 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
+      
+      <CategoryTiles />
+      
       <section className="container-x py-10" aria-labelledby="featured-title">
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
