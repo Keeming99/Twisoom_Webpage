@@ -11,6 +11,9 @@ export interface OrderForm {
   remarks: string;
 }
 
+export type PaymentChoice = 'full' | 'deposit' | 'chat';
+export interface PaymentInfo { choice: PaymentChoice; amount: number; balance: number }
+
 export function formatDate(iso: string): string {
   if (!iso) return '';
   const [y, m, d] = iso.split('-').map(Number);
@@ -19,7 +22,7 @@ export function formatDate(iso: string): string {
   });
 }
 
-export function buildOrderMessage(items: CartLine[], subtotal: number, form: OrderForm): string {
+export function buildOrderMessage(items: CartLine[], subtotal: number, form: OrderForm, payment?: PaymentInfo): string {
   const lines: string[] = [`*New Order - ${SHOP.name}*`, '', '*Bouquets*'];
   items.forEach((it, i) => {
     lines.push(`${i + 1}. ${it.name}`, `    ${it.qty} x ${formatPrice(it.price)} = ${formatPrice(it.qty * it.price)}`);
@@ -33,6 +36,12 @@ export function buildOrderMessage(items: CartLine[], subtotal: number, form: Ord
   lines.push(`Method: ${form.method}`);
   if (form.method === 'Delivery') lines.push(`Address: ${form.address.trim()}`);
   if (form.remarks.trim()) lines.push(`Notes: ${form.remarks.trim()}`);
+  if (payment) {
+    lines.push('', '*Payment*');
+    if (payment.choice === 'full') lines.push(`Full payment: ${formatPrice(payment.amount)}`, 'My payment screenshot is attached.');
+    else if (payment.choice === 'deposit') lines.push(`Deposit paid: ${formatPrice(payment.amount)}`, `Balance to pay later: ${formatPrice(payment.balance)}`, 'My payment screenshot is attached.');
+    else lines.push('Not paid yet. I would like to chat with customer service first.');
+  }
   lines.push('', 'Thank you!');
   return lines.join('\n');
 }

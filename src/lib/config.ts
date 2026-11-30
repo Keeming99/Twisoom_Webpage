@@ -10,6 +10,10 @@ export const SHOP = {
   hours: process.env.NEXT_PUBLIC_SHOP_HOURS || 'Daily, 10am - 7pm',
   instagram: process.env.NEXT_PUBLIC_SHOP_INSTAGRAM || 'https://instagram.com/twisoom',
   currency: 'RM',
+  // Payment step (see README): QR image in the "public" folder, deposit percentage, optional account name
+  paymentQr: process.env.NEXT_PUBLIC_PAYMENT_QR || '/payment-qr.jpg',
+  paymentName: process.env.NEXT_PUBLIC_PAYMENT_NAME || '',
+  depositPercent: Math.min(90, Math.max(10, Number(process.env.NEXT_PUBLIC_DEPOSIT_PERCENT) || 50)),
   deliveryNote: 'Delivery fee depends on location and will be confirmed by us on WhatsApp.',
 };
 
