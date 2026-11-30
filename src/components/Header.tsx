@@ -10,7 +10,7 @@ export default function Header() {
     <header className="sticky top-0 z-30 border-b border-ink/10 bg-cream/90 backdrop-blur">
       <div className="container-x flex h-16 items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5" aria-label={`${SHOP.name} home`}>
-          <img src="/logo.svg" alt="" width={36} height={36} />
+          <img src="/logo.jpg" alt="" width={36} height={36} />
           <span className="font-serif text-2xl font-semibold tracking-tight">{SHOP.name}</span>
         </Link>
         <nav className="hidden items-center gap-7 text-sm sm:flex" aria-label="Main">
