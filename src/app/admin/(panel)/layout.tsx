@@ -14,7 +14,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       <header className="border-b border-ink/10 bg-paper">
         <div className="container-x flex flex-wrap items-center justify-between gap-3 py-3">
           <Link href="/admin" className="flex items-center gap-2 font-serif text-xl font-semibold">
-            <img src="/logo.jpg" alt="" width={30} height={30} /> Twisoom admin
+            <img src="/logo.svg" alt="" width={30} height={30} /> Twisoom admin
           </Link>
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden text-muted sm:inline">{user.email}</span>
@@ -23,9 +23,12 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         </div>
         <nav className="container-x flex gap-1 overflow-x-auto pb-2" aria-label="Admin">
           <Link className={link} href="/admin">Overview</Link>
+          <Link className={link} href="/admin/orders">Orders</Link>
           <Link className={link} href="/admin/bouquets">Bouquets</Link>
           <Link className={link} href="/admin/bouquets/new">Add bouquet</Link>
           <Link className={link} href="/admin/categories">Categories</Link>
+          <Link className={link} href="/admin/dates">Dates &amp; settings</Link>
+          <Link className={link} href="/admin/promos">Promo codes</Link>
           <Link className={link} href="/" target="_blank">View shop</Link>
         </nav>
       </header>

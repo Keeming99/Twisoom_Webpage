@@ -2,17 +2,18 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useCart } from '@/context/CartContext';
-import { SHOP } from '@/lib/config';
-import { formatPrice, PLACEHOLDER_IMAGE, todayLocal } from '@/lib/format';
+import { SHOP, TIME_SLOTS } from '@/lib/config';
+import { addDays, formatPrice, longDate, PLACEHOLDER_IMAGE, shopToday } from '@/lib/format';
 import { buildOrderMessage, whatsappUrl, type OrderForm, type PaymentChoice } from '@/lib/whatsapp';
+import { checkPromo, placeOrder } from '@/app/(shop)/actions';
 import QuantityStepper from './QuantityStepper';
 
 type Step = 'cart' | 'details' | 'payment' | 'done';
-const EMPTY: OrderForm = { name: '', phone: '', date: '', method: 'Pickup', address: '', remarks: '' };
-const TITLES: Record<Step, string> = { cart: 'Your cart', details: 'Your details', payment: 'Payment', done: 'Almost done' };
+const EMPTY: OrderForm = { name: '', phone: '', date: '', slot: '', method: 'Pickup', address: '', remarks: '' };
+const TITLES: Record<Step, string> = { cart: 'Your cart', details: 'Your details', payment: 'Payment', done: 'Order saved' };
 
 export default function CartDrawer() {
-  const { items, subtotal, setQty, removeItem, clear, isOpen, closeCart } = useCart();
+  const { items, subtotal, setQty, removeItem, clear, isOpen, closeCart, settings } = useCart();
   const [step, setStep] = useState<Step>('cart');
   const [form, setForm] = useState<OrderForm>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -20,6 +21,12 @@ export default function CartDrawer() {
   const [qrFailed, setQrFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [waUrl, setWaUrl] = useState('');
+  const [orderNo, setOrderNo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [payError, setPayError] = useState('');
+  const [promoInput, setPromoInput] = useState('');
+  const [promo, setPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [promoMsg, setPromoMsg] = useState('');
 
   useEffect(() => { if (isOpen) setStep((s) => (s === 'done' ? 'cart' : s)); }, [isOpen]);
   useEffect(() => {
@@ -30,22 +37,57 @@ export default function CartDrawer() {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [isOpen, closeCart]);
 
+  // Re-check an applied promo code whenever the cart total changes
+  const promoCode = promo?.code;
+  useEffect(() => {
+    if (!promoCode || subtotal <= 0) return;
+    let cancelled = false;
+    checkPromo(promoCode, subtotal).then((r) => {
+      if (cancelled) return;
+      if (r.valid) setPromo({ code: promoCode, discount: r.discount });
+      else { setPromo(null); setPromoMsg(r.message); }
+    });
+    return () => { cancelled = true; };
+  }, [subtotal, promoCode]);
+
   if (!isOpen) return null;
 
   const set = <K extends keyof OrderForm>(k: K, v: OrderForm[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const deposit = Math.round(subtotal * SHOP.depositPercent) / 100;
-  const amountFor = (c: PaymentChoice) => (c === 'full' ? subtotal : c === 'deposit' ? deposit : 0);
+
+  const discount = promo?.discount ?? 0;
+  const total = Math.max(0, subtotal - discount);
+  const deposit = Math.round(total * settings.depositPercent) / 100;
+  const amountFor = (c: PaymentChoice) => (c === 'full' ? total : c === 'deposit' ? deposit : 0);
   const payAmount = amountFor(choice);
+
+  const maxLead = Math.max(0, ...items.map((i) => i.lead_days ?? 0));
+  const earliest = addDays(shopToday(), Math.max(settings.minNoticeDays, maxLead));
+  const latest = addDays(shopToday(), settings.maxDaysAhead);
+  const dateProblem = (d: string) => {
+    if (!d) return 'Please choose a date.';
+    if (d < earliest) return `The earliest date for these bouquets is ${longDate(earliest)}.`;
+    if (d > latest) return 'Please choose a nearer date.';
+    if (settings.blockedDates.includes(d)) return 'Sorry, we are not taking orders for that date. Please choose another.';
+    if (settings.fullDates.includes(d)) return 'That date is fully booked. Please choose another.';
+    return '';
+  };
 
   const validate = () => {
     const e: Record<string, string> = {};
     if (!form.name.trim()) e.name = 'Please enter your name.';
     if (form.phone.replace(/\D/g, '').length < 8) e.phone = 'Please enter a valid contact number.';
-    if (!form.date) e.date = 'Please choose a date.';
-    else if (form.date < todayLocal()) e.date = 'Please choose today or a later date.';
-    if (form.method === 'Delivery' && !form.address.trim()) e.address = 'Please enter the delivery address.';
+    const dp = dateProblem(form.date);
+    if (dp) e.date = dp;
+    if (form.method === 'Delivery' && form.address.trim().length < 5) e.address = 'Please enter the delivery address.';
     setErrors(e);
     return Object.keys(e).length === 0;
+  };
+
+  const applyPromo = async () => {
+    setPromoMsg('');
+    const r = await checkPromo(promoInput, subtotal);
+    if (r.valid) { setPromo({ code: promoInput.trim().toUpperCase(), discount: r.discount }); setPromoMsg(''); setPromoInput(''); }
+    else setPromoMsg(r.message);
   };
 
   const toPayment = (ev: FormEvent) => {
@@ -54,13 +96,24 @@ export default function CartDrawer() {
     setStep('payment');
   };
 
-  const sendToWhatsApp = () => {
-    const msg = buildOrderMessage(items, subtotal, form, { choice, amount: payAmount, balance: subtotal - payAmount });
-    const url = whatsappUrl(msg);
+  const sendOrder = async () => {
+    setBusy(true);
+    setPayError('');
+    const res = await placeOrder({
+      form,
+      items: items.map((i) => ({ id: i.id, qty: i.qty })),
+      promo_code: promo?.code ?? '',
+      payment_choice: choice,
+    });
+    setBusy(false);
+    if (!res.ok || !res.result) { setPayError(res.error || 'Something went wrong. Please try again.'); return; }
+    const url = whatsappUrl(buildOrderMessage(res.result, form, choice, promo?.code));
     setWaUrl(url);
+    setOrderNo(res.result.order_no);
+    clear();
+    setPromo(null);
     setStep('done');
-    const w = window.open(url, '_blank');
-    if (!w) window.location.href = url; // popup blocked: open in the same tab
+    window.open(url, '_blank'); // if the browser blocks it, the button on the next screen works
   };
 
   const copyAmount = async () => {
@@ -71,8 +124,8 @@ export default function CartDrawer() {
   const qrName = SHOP.paymentQr.split('/').pop() || 'payment-qr.jpg';
 
   const options: { id: PaymentChoice; title: string; text: string }[] = [
-    { id: 'full', title: `Pay in full - ${formatPrice(subtotal)}`, text: 'Scan the QR and pay the full amount now.' },
-    { id: 'deposit', title: `Pay a deposit (${SHOP.depositPercent}%) - ${formatPrice(deposit)}`, text: `Balance of ${formatPrice(subtotal - deposit)} is paid later, before collection or delivery.` },
+    { id: 'full', title: `Pay in full - ${formatPrice(total)}`, text: 'Scan the QR and pay the full amount now.' },
+    { id: 'deposit', title: `Pay a deposit (${settings.depositPercent}%) - ${formatPrice(deposit)}`, text: `Balance of ${formatPrice(total - deposit)} is paid later, before collection or delivery.` },
     { id: 'chat', title: 'Chat with customer service first', text: 'No payment now. Send your order on WhatsApp and we will help you.' },
   ];
 
@@ -86,17 +139,14 @@ export default function CartDrawer() {
 
         {step === 'done' ? (
           <div className="flex-1 overflow-y-auto p-6">
-            <p className="font-medium">Your order message is ready in WhatsApp.</p>
+            <p className="font-medium">Thank you! Your order {orderNo} is saved.</p>
             {choice === 'chat' ? (
-              <p className="mt-2 text-muted">Press <b>Send</b> in WhatsApp. Our team will reply to confirm your order and payment.</p>
+              <p className="mt-2 text-muted">Tap the button below, then press <b>Send</b> in WhatsApp. Our team will reply to confirm your order and payment.</p>
             ) : (
-              <p className="mt-2 text-muted">
-                Before you press <b>Send</b>, <b>attach your payment screenshot</b> (tap the + or paperclip icon in WhatsApp). We will check it and confirm your order.
-              </p>
+              <p className="mt-2 text-muted">Tap the button below to open WhatsApp. Before you press <b>Send</b>, <b>attach your payment screenshot</b> (tap the + or paperclip icon). We will check it and confirm your order.</p>
             )}
-            <a className="btn btn-primary mt-6 w-full" href={waUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp again</a>
-            <button className="btn btn-ghost mt-3 w-full" onClick={() => setStep('payment')}>Back to payment</button>
-            <button className="mt-6 text-sm underline" onClick={() => { clear(); setForm(EMPTY); setStep('cart'); closeCart(); }}>I have sent my order, clear the cart</button>
+            <a className="btn btn-primary mt-6 w-full" href={waUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
+            <button className="btn btn-ghost mt-3 w-full" onClick={() => { setForm(EMPTY); setStep('cart'); closeCart(); }}>Close</button>
           </div>
         ) : items.length === 0 ? (
           <div className="flex-1 p-6 text-center">
@@ -122,9 +172,32 @@ export default function CartDrawer() {
               ))}
             </ul>
             <div className="border-t border-ink/10 p-5">
-              <div className="flex justify-between text-lg"><span>Subtotal</span><b>{formatPrice(subtotal)}</b></div>
+              {!promo ? (
+                <div className="mb-4">
+                  <div className="flex gap-2">
+                    <input className="input py-2 uppercase" placeholder="Promo code" value={promoInput} onChange={(e) => setPromoInput(e.target.value)} aria-label="Promo code" />
+                    <button className="btn btn-ghost btn-sm" onClick={applyPromo} disabled={!promoInput.trim()}>Apply</button>
+                  </div>
+                  {promoMsg && <p className="mt-1 text-sm text-red-700">{promoMsg}</p>}
+                </div>
+              ) : (
+                <div className="mb-3 flex items-center justify-between rounded-xl bg-sage-light px-4 py-2 text-sm">
+                  <span>Code <b>{promo.code}</b> applied</span>
+                  <button className="underline" onClick={() => { setPromo(null); setPromoMsg(''); }}>Remove</button>
+                </div>
+              )}
+              {discount > 0 && (
+                <>
+                  <div className="flex justify-between text-sm"><span>Subtotal</span><span>{formatPrice(subtotal)}</span></div>
+                  <div className="flex justify-between text-sm text-sage-deep"><span>Discount</span><span>-{formatPrice(discount)}</span></div>
+                </>
+              )}
+              <div className="flex justify-between text-lg"><span>Total</span><b>{formatPrice(total)}</b></div>
               <p className="mt-1 text-xs text-muted">{SHOP.deliveryNote}</p>
-              <button className="btn btn-primary mt-4 w-full" onClick={() => setStep('details')}>Continue to order details</button>
+              {!settings.acceptingOrders && (
+                <p className="mt-3 rounded-xl bg-blush p-3 text-sm">{settings.closedMessage || 'We are not taking online orders right now. Please message us on WhatsApp.'}</p>
+              )}
+              <button className="btn btn-primary mt-4 w-full" disabled={!settings.acceptingOrders} onClick={() => setStep('details')}>Continue to order details</button>
             </div>
           </>
         ) : step === 'details' ? (
@@ -140,14 +213,26 @@ export default function CartDrawer() {
                   ))}
                 </div>
               </fieldset>
-              <div><label className="label" htmlFor="o-date">Preferred {form.method === 'Delivery' ? 'delivery' : 'collection'} date</label><input id="o-date" type="date" min={todayLocal()} className="input" value={form.date} onChange={(e) => set('date', e.target.value)} />{err('date')}</div>
+              <div>
+                <label className="label" htmlFor="o-date">Date you need the flowers by</label>
+                <input id="o-date" type="date" min={earliest} max={latest} className="input" value={form.date} onChange={(e) => set('date', e.target.value)} />
+                <p className="mt-1 text-xs text-muted">Earliest date for your bouquets: {longDate(earliest)}</p>
+                {err('date')}
+              </div>
+              <div>
+                <label className="label" htmlFor="o-slot">Preferred time (optional)</label>
+                <select id="o-slot" className="input" value={form.slot} onChange={(e) => set('slot', e.target.value)}>
+                  <option value="">Any time</option>
+                  {TIME_SLOTS.map((t) => <option key={t}>{t}</option>)}
+                </select>
+              </div>
               {form.method === 'Delivery' && (
                 <div><label className="label" htmlFor="o-addr">Delivery address</label><textarea id="o-addr" rows={3} className="input" autoComplete="street-address" value={form.address} onChange={(e) => set('address', e.target.value)} />{err('address')}</div>
               )}
               <div><label className="label" htmlFor="o-notes">Additional notes (optional)</label><textarea id="o-notes" rows={3} className="input" placeholder="Card message, colour preference, special requests" value={form.remarks} onChange={(e) => set('remarks', e.target.value)} /></div>
             </div>
             <div className="border-t border-ink/10 p-5">
-              <div className="flex justify-between"><span>Subtotal ({items.reduce((n, i) => n + i.qty, 0)} items)</span><b>{formatPrice(subtotal)}</b></div>
+              <div className="flex justify-between"><span>Total ({items.reduce((n, i) => n + i.qty, 0)} items)</span><b>{formatPrice(total)}</b></div>
               <button type="submit" className="btn btn-primary mt-4 w-full">Continue to payment</button>
               <button type="button" className="btn btn-ghost mt-2 w-full" onClick={() => setStep('cart')}>Back to cart</button>
             </div>
@@ -183,13 +268,14 @@ export default function CartDrawer() {
                   <p className="mt-3 text-xs text-muted">Delivery fee, if any, is confirmed with you on WhatsApp.</p>
                 </div>
               )}
+              {payError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{payError}</p>}
               <p className="text-xs text-muted">Your order is only confirmed after we check your message on WhatsApp.</p>
             </div>
             <div className="border-t border-ink/10 p-5">
-              <button type="button" className="btn btn-primary w-full" onClick={sendToWhatsApp} disabled={choice !== 'chat' && qrFailed}>
-                {choice === 'chat' ? 'Continue to WhatsApp' : 'I have paid, continue to WhatsApp'}
+              <button type="button" className="btn btn-primary w-full" onClick={sendOrder} disabled={busy || (choice !== 'chat' && qrFailed)}>
+                {busy ? 'Saving your order...' : choice === 'chat' ? 'Place order and continue to WhatsApp' : 'I have paid, continue to WhatsApp'}
               </button>
-              <button type="button" className="btn btn-ghost mt-2 w-full" onClick={() => setStep('details')}>Back to details</button>
+              <button type="button" className="btn btn-ghost mt-2 w-full" disabled={busy} onClick={() => { setPayError(''); setStep('details'); }}>Back to details</button>
             </div>
           </div>
         )}

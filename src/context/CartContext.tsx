@@ -1,13 +1,14 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
-import type { Bouquet } from '@/lib/types';
+import type { Bouquet, ShopSettings } from '@/lib/types';
 
 export interface CartItem {
   id: string;
   name: string;
   price: number;
   image_url: string | null;
+  lead_days: number;
   qty: number;
 }
 
@@ -26,7 +27,7 @@ function reducer(state: CartItem[], a: Action): CartItem[] {
     case 'LOAD': return a.items;
     case 'ADD': {
       const found = state.find((i) => i.id === a.item.id);
-      if (found) return state.map((i) => (i.id === a.item.id ? { ...i, price: a.item.price, qty: clamp(i.qty + a.qty) } : i));
+      if (found) return state.map((i) => (i.id === a.item.id ? { ...i, price: a.item.price, lead_days: a.item.lead_days, qty: clamp(i.qty + a.qty) } : i));
       return [...state, { ...a.item, qty: clamp(a.qty) }];
     }
     case 'SET_QTY': return state.map((i) => (i.id === a.id ? { ...i, qty: clamp(a.qty) } : i));
@@ -47,11 +48,12 @@ interface CartValue {
   openCart: () => void;
   closeCart: () => void;
   toast: string;
+  settings: ShopSettings;
 }
 
 const CartContext = createContext<CartValue | null>(null);
 
-export function CartProvider({ children }: { children: ReactNode }) {
+export function CartProvider({ children, settings }: { children: ReactNode; settings: ShopSettings }) {
   const [items, dispatch] = useReducer(reducer, []);
   const [loaded, setLoaded] = useState(false);
   const [isOpen, setOpen] = useState(false);
@@ -78,7 +80,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const addItem = useCallback((b: Bouquet, qty = 1) => {
-    dispatch({ type: 'ADD', item: { id: b.id, name: b.name, price: b.price, image_url: b.image_url }, qty });
+    dispatch({ type: 'ADD', item: { id: b.id, name: b.name, price: b.price, image_url: b.image_url, lead_days: b.lead_days ?? 0 }, qty });
     setToast(`${b.name} added to cart`);
   }, []);
 
@@ -94,7 +96,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     openCart: () => setOpen(true),
     closeCart: () => setOpen(false),
     toast,
-  }), [items, isOpen, toast, addItem]);
+    settings,
+  }), [items, isOpen, toast, addItem, settings]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

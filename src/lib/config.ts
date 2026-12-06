@@ -10,6 +10,7 @@ export const SHOP = {
   hours: process.env.NEXT_PUBLIC_SHOP_HOURS || 'Daily, 10am - 7pm',
   instagram: process.env.NEXT_PUBLIC_SHOP_INSTAGRAM || 'https://instagram.com/twisoom',
   currency: 'RM',
+  timezone: 'Asia/Kuala_Lumpur',
   // Payment step (see README): QR image in the "public" folder, deposit percentage, optional account name
   paymentQr: process.env.NEXT_PUBLIC_PAYMENT_QR || '/payment-qr.jpg',
   paymentName: process.env.NEXT_PUBLIC_PAYMENT_NAME || '',
@@ -18,3 +19,6 @@ export const SHOP = {
 };
 
 export const STORAGE_BUCKET = 'bouquet-images';
+
+// Delivery / collection time choices shown at checkout (edit the text if you like)
+export const TIME_SLOTS = ['Morning (9am - 12pm)', 'Afternoon (12pm - 4pm)', 'Evening (4pm - 7pm)'];

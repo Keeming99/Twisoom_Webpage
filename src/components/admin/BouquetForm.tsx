@@ -18,6 +18,8 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
   const [description, setDescription] = useState(bouquet?.description ?? '');
   const [availability, setAvailability] = useState<string>(bouquet?.availability ?? 'available');
   const [featured, setFeatured] = useState(bouquet?.featured ?? false);
+  const [video, setVideo] = useState(bouquet?.video_url ?? '');
+  const [lead, setLead] = useState(String(bouquet?.lead_days ?? 0));
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(bouquet?.image_url ?? null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +55,7 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
         image_url = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl;
       }
 
-      const res = await saveBouquet({ id: bouquet?.id, name, price: Number(price), categories: selected, description, availability, featured, image_url, image_path });
+      const res = await saveBouquet({ id: bouquet?.id, name, price: Number(price), categories: selected, description, video_url: video, lead_days: Number(lead) || 0, availability, featured, image_url, image_path });
       if (!res.ok) throw new Error(res.error || 'Could not save.');
 
       setMsg({ type: 'success', text: 'Saved! The shop has been updated.' });
@@ -62,7 +64,7 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
         if (fileRef.current) fileRef.current.value = '';
         router.refresh();
       } else {
-        setName(''); setPrice(''); setSelected([]); setDescription(''); setFeatured(false); setAvailability('available');
+        setName(''); setPrice(''); setSelected([]); setDescription(''); setVideo(''); setLead('0'); setFeatured(false); setAvailability('available');
         setFile(null); setPreview(null);
         if (fileRef.current) fileRef.current.value = '';
       }
@@ -96,6 +98,16 @@ export default function BouquetForm({ bouquet, categories }: { bouquet?: Bouquet
         </div>
       </div>
       <div><label className="label" htmlFor="b-desc">Description</label><textarea id="b-desc" rows={5} maxLength={2000} className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What flowers are inside, size, colours, anything customers should know" /></div>
+      <div>
+        <label className="label" htmlFor="b-video">Video link (optional)</label>
+        <input id="b-video" type="url" inputMode="url" className="input" placeholder="https://www.tiktok.com/... or Instagram / RedNote / YouTube link" value={video} onChange={(e) => setVideo(e.target.value)} />
+        <p className="mt-1 text-xs text-muted">Customers see a "Watch video" button. Leave empty for none. You can add or change it any time.</p>
+      </div>
+      <div>
+        <label className="label" htmlFor="b-lead">Extra preparation days</label>
+        <input id="b-lead" type="number" min="0" max="30" step="1" inputMode="numeric" className="input sm:max-w-xs" value={lead} onChange={(e) => setLead(e.target.value)} />
+        <p className="mt-1 text-xs text-muted">0 = normal notice. Use e.g. 2 for handmade or custom bouquets that take longer; customers cannot choose an earlier date.</p>
+      </div>
       <div>
         <span className="label">Availability</span>
         <div className="flex gap-2">
